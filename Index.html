@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For Annesha</title>
+    <!-- Use Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #111827; /* A deep, dark blue-gray background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #f3f4f6; /* Light gray text for contrast */
+        }
+        .container {
+            background-color: #1f2937; /* Slightly lighter dark background for the card */
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            max-width: 90%;
+            width: 550px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        h1 {
+            font-size: 1.875rem; /* 3xl */
+            font-weight: 700;
+            color: #93c5fd; /* Light blue accent */
+            margin-bottom: 0.5rem;
+        }
+        p {
+            font-size: 1rem;
+            color: #d1d5db; /* Gray text */
+        }
+        #image-container {
+            width: 100%;
+            aspect-ratio: 16 / 9; /* Maintain aspect ratio */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #374151;
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            min-height: 250px;
+        }
+        #generated-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 1rem;
+            display: none; /* Hidden until loaded */
+        }
+        .loader {
+            border: 6px solid #4b5563; /* Gray */
+            border-top: 6px solid #3b82f6; /* Blue */
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1.5s linear infinite;
+            position: absolute;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        button {
+            background-image: linear-gradient(to right, #60a5fa, #3b82f6); /* Blue gradient */
+            color: white;
+            padding: 0.75rem 2rem;
+            border: none;
+            border-radius: 9999px; /* Pill shape */
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+        }
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>For Annesha</h1>
+        <p id="status-message">Generating your gift</p>
+        <div id="image-container">
+            <div class="loader" id="loader"></div>
+            <img id="generated-image" alt="Generated iPhone 16 Image">
+        </div>
+        <button id="generateButton">Generate agein</button>
+    </div>
+
+    <script type="module">
+        document.addEventListener('DOMContentLoaded', () => {
+            const generateButton = document.getElementById('generateButton');
+            const imageContainer = document.getElementById('image-container');
+            const generatedImage = document.getElementById('generated-image');
+            const loader = document.getElementById('loader');
+            const statusMessage = document.getElementById('status-message');
+
+            async function generateImage() {
+                // Show loader, hide image, and update text
+                loader.style.display = 'block';
+                generatedImage.style.display = 'none';
+                generatedImage.src = ''; // Clear previous image
+                statusMessage.textContent = 'Generating your gift';
+                generateButton.disabled = true;
+
+                // The updated prompt for the image generation model
+                const prompt = "A highly detailed studio shot of an iPhone 16 (2024 model, matching the design of the provided reference image) in ultramarine color. The phone has a note on its screen that says 'for Annesha'. The image should be clean and professional.";
+
+                try {
+                    // Payload for the imagen-3.0-generate-002 model
+                    const payload = { 
+                        instances: { prompt: prompt }, 
+                        parameters: { "sampleCount": 1 } 
+                    };
+                    const apiKey = ""; // API key will be provided by the runtime
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+
+                    // Fetch the generated image from the API
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API call failed with status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+
+                    // Check if the response contains the base64-encoded image data
+                    if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                        const base64Data = result.predictions[0].bytesBase64Encoded;
+                        const imageUrl = `data:image/png;base64,${base64Data}`;
+                        
+                        generatedImage.src = imageUrl;
+                        generatedImage.onload = () => {
+                            // Hide the loader and show the image once it has loaded
+                            loader.style.display = 'none'; 
+                            generatedImage.style.display = 'block';
+                            statusMessage.textContent = ''; // Clear the message once loaded
+                            generateButton.disabled = false;
+                        };
+                    } else {
+                        console.error("Image generation failed: No predictions found or missing base64 data.");
+                        imageContainer.innerHTML = '<p class="text-red-400">Failed to generate image. Please try again.</p>';
+                        generateButton.disabled = false;
+                    }
+                } catch (error) {
+                    console.error("Error generating image:", error);
+                    imageContainer.innerHTML = '<p class="text-red-400">An error occurred. Please try again.</p>';
+                    generateButton.disabled = false;
+                }
+            }
+
+            // Generate an image automatically on page load
+            generateImage();
+
+            // Event listener for the button to generate a new image
+            generateButton.addEventListener('click', generateImage);
+        });
+    </script>
+</body>
+</html>
+
